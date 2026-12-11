@@ -51,7 +51,6 @@ class PadExplorerApp : Application() {
         )
         analysisCache = AnalysisCache()
         storageAnalyzer = RecursiveStorageAnalyzer(
-            storageRouter = storageRouter,
             cache = analysisCache
         )
         zipArchiveManager = ZipArchiveManager()

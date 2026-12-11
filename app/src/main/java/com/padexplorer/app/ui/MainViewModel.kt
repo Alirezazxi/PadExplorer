@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.padexplorer.app.PadExplorerApp
+import com.padexplorer.app.core.analyzer.RecursiveStorageAnalyzer
 import com.padexplorer.app.core.model.BackendType
 import com.padexplorer.app.core.model.DeviceDiagnostics
 import com.padexplorer.app.core.model.DirectoryAnalysisResult
@@ -21,6 +22,7 @@ import com.padexplorer.app.core.model.StorageCapabilities
 import com.padexplorer.app.core.model.StorageVolumeInfo
 import com.padexplorer.app.core.model.ViewMode
 import com.padexplorer.app.core.security.PathSecurity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -153,7 +155,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val caps = app.storageRouter.detectCapabilities(path)
             val result = app.storageRouter.listDirectory(path, _uiState.value.showHiddenFiles)
             val entries = when (result) {
-                is OperationResult.Success -> app.storageAnalyzer.sortFileEntries(
+                is OperationResult.Success -> RecursiveStorageAnalyzer.sortFileEntries(
                     result.data,
                     _uiState.value.sortOption
                 )
@@ -230,7 +232,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { state ->
             state.copy(
                 sortOption = option,
-                entries = app.storageAnalyzer.sortFileEntries(state.entries, option)
+                entries = RecursiveStorageAnalyzer.sortFileEntries(state.entries, option)
             )
         }
     }
@@ -380,7 +382,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = app.zipArchiveManager.createZip(
                 sourceFiles = selected.map { File(it) },
-                destZipFile = destFile
+                outputZipFile = destFile
             )
             when (res) {
                 is OperationResult.Success -> {
@@ -437,33 +439,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         analyzeJob = viewModelScope.launch {
-            val result = app.storageAnalyzer.analyze(
-                rootPath = path,
-                forceRefresh = forceRefresh,
-                onProgress = { progress ->
-                    _uiState.update { it.copy(analysisProgress = progress) }
-                }
-            )
-            when (result) {
-                is OperationResult.Success -> {
-                    _uiState.update { state ->
-                        val sorted = app.storageAnalyzer.sortChildSummaries(
-                            result.data.childSummaries,
-                            state.analyzerSortOption
-                        )
-                        state.copy(
-                            analysisResult = result.data.copy(childSummaries = sorted),
-                            analysisProgress = state.analysisProgress?.copy(isRunning = false)
-                        )
+            try {
+                val backend = app.storageRouter.resolveBackend(path)
+                val result = app.storageAnalyzer.analyze(
+                    rootPath = path,
+                    backend = backend,
+                    includeHidden = _uiState.value.showHiddenFiles,
+                    forceRefresh = forceRefresh,
+                    onProgress = { progress ->
+                        _uiState.update { it.copy(analysisProgress = progress) }
                     }
+                )
+                _uiState.update { state ->
+                    val sorted = RecursiveStorageAnalyzer.sortChildSummaries(
+                        result.childSummaries,
+                        state.analyzerSortOption
+                    )
+                    state.copy(
+                        analysisResult = result.copy(childSummaries = sorted),
+                        analysisProgress = state.analysisProgress?.copy(isRunning = false)
+                    )
                 }
-                is OperationResult.Failure -> {
-                    _uiState.update {
-                        it.copy(
-                            analysisProgress = it.analysisProgress?.copy(isRunning = false),
-                            statusBannerMessage = result.message
-                        )
-                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        analysisProgress = it.analysisProgress?.copy(isRunning = false),
+                        statusBannerMessage = e.message ?: "Analysis failed"
+                    )
                 }
             }
         }
@@ -483,7 +487,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { state ->
             val current = state.analysisResult
             val updated = current?.copy(
-                childSummaries = app.storageAnalyzer.sortChildSummaries(current.childSummaries, option)
+                childSummaries = RecursiveStorageAnalyzer.sortChildSummaries(current.childSummaries, option)
             )
             state.copy(analyzerSortOption = option, analysisResult = updated)
         }
