@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -78,6 +79,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -350,6 +352,7 @@ fun BrowserScreen(
                                                 onOpenPath(entry.path)
                                             } else {
                                                 onInspectEntry(entry)
+                                                onShareOrOpen(entry, true)
                                             }
                                         },
                                         onLongClick = { onToggleSelection(entry.path) },
@@ -376,6 +379,7 @@ fun BrowserScreen(
                                                 onOpenPath(entry.path)
                                             } else {
                                                 onInspectEntry(entry)
+                                                onShareOrOpen(entry, true)
                                             }
                                         },
                                         onLongClick = { onToggleSelection(entry.path) }
@@ -416,8 +420,32 @@ fun BrowserScreen(
     }
 
     // Modal Details Dialog for compact screens
-    if (uiState.inspectedEntry != null) {
-        // Rendered in side panel on wide tablets; on narrow screens, show dialog if needed
+    val inspected = uiState.inspectedEntry
+    val isCompactScreen = LocalConfiguration.current.screenWidthDp < 840
+    if (isCompactScreen && inspected != null) {
+        Dialog(onDismissRequest = { onInspectEntry(null) }) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                tonalElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth().height(520.dp)
+            ) {
+                FileDetailsPanel(
+                    entry = inspected,
+                    capabilities = caps,
+                    onClose = { onInspectEntry(null) },
+                    onAnalyzeFolder = { onAnalyzePath(it.path) },
+                    onExtractZip = { onExtractZip(it.path) },
+                    onRename = { renameTarget = it },
+                    onDelete = { deleteTargets = listOf(it.path) },
+                    onShare = { onShareOrOpen(it, false) },
+                    onOpenWith = { onShareOrOpen(it, true) },
+                    onCopyPath = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("path", it.path))
+                    }
+                )
+            }
+        }
     }
 
     // Dialogs

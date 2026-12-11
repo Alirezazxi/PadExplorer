@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.Settings
+import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,7 +42,8 @@ enum class AppDestination {
     SHIZUKU,
     PERMISSIONS,
     SETTINGS,
-    DIAGNOSTICS
+    DIAGNOSTICS,
+    ABOUT
 }
 
 enum class ClipboardMode {
@@ -542,28 +544,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshCurrentDirectory()
     }
 
+    private fun resolveMimeType(entry: FileEntry): String {
+        val existing = entry.mimeType?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+        if (existing != null) return existing
+        val ext = entry.extension.ifBlank { entry.name.substringAfterLast('.', "") }.lowercase()
+        val fromMap = if (ext.isNotBlank()) MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) else null
+        if (!fromMap.isNullOrBlank()) return fromMap
+        return when (ext) {
+            "mp4", "m4v" -> "video/mp4"
+            "mkv" -> "video/x-matroska"
+            "avi" -> "video/x-msvideo"
+            "mov" -> "video/quicktime"
+            "webm" -> "video/webm"
+            "ts", "m2ts" -> "video/mp2t"
+            "flv" -> "video/x-flv"
+            "3gp" -> "video/3gpp"
+            "mp3" -> "audio/mpeg"
+            "m4a", "aac" -> "audio/mp4"
+            "flac" -> "audio/flac"
+            "ogg", "opus" -> "audio/ogg"
+            "wav" -> "audio/wav"
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "gif" -> "image/gif"
+            "pdf" -> "application/pdf"
+            "apk" -> "application/vnd.android.package-archive"
+            "zip" -> "application/zip"
+            "txt", "log", "json", "xml", "md", "csv" -> "text/plain"
+            else -> "*/*"
+        }
+    }
+
     fun shareOrOpenFile(entry: FileEntry, chooserTitle: String, openMode: Boolean) {
         val context = getApplication<Application>()
-        val file = File(entry.path)
-        if (!file.exists()) {
-            _uiState.update { it.copy(statusBannerMessage = "Direct FileProvider URI requires standard file access") }
-            return
-        }
-        runCatching {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            val action = if (openMode) Intent.ACTION_VIEW else Intent.ACTION_SEND
-            val intent = Intent(action).apply {
-                if (openMode) {
-                    setDataAndType(uri, entry.mimeType ?: "*/*")
+        viewModelScope.launch {
+            val mimeType = resolveMimeType(entry)
+            val resolvedUri: Uri? = withContext(Dispatchers.IO) {
+                if (entry.path.startsWith("content://", ignoreCase = true)) {
+                    Uri.parse(entry.path)
                 } else {
-                    type = entry.mimeType ?: "*/*"
-                    putExtra(Intent.EXTRA_STREAM, uri)
+                    val directFile = File(entry.path)
+                    if (directFile.exists() && directFile.canRead()) {
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", directFile)
+                    } else if (entry.backendType == BackendType.SHIZUKU) {
+                        val tempDir = File(context.cacheDir, "open_with_temp").apply { mkdirs() }
+                        val safeName = entry.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "shared_file" }
+                        val tempFile = File(tempDir, safeName)
+                        when (app.shizukuBackend.copyToLocalTempFile(entry.path, tempFile)) {
+                            is OperationResult.Success ->
+                                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", tempFile)
+                            is OperationResult.Failure -> null
+                        }
+                    } else {
+                        null
+                    }
                 }
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.onFailure { err ->
-            _uiState.update { it.copy(statusBannerMessage = err.localizedMessage ?: "Unable to open file") }
+
+            if (resolvedUri == null) {
+                _uiState.update {
+                    it.copy(statusBannerMessage = "Unable to access file for external app: ${entry.name}")
+                }
+                return@launch
+            }
+
+            runCatching {
+                val action = if (openMode) Intent.ACTION_VIEW else Intent.ACTION_SEND
+                val intent = Intent(action).apply {
+                    if (openMode) {
+                        setDataAndType(resolvedUri, mimeType)
+                    } else {
+                        type = mimeType
+                        putExtra(Intent.EXTRA_STREAM, resolvedUri)
+                    }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val title = if (openMode) "Open with — ${entry.name}" else chooserTitle
+                context.startActivity(
+                    Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { err ->
+                _uiState.update { it.copy(statusBannerMessage = err.localizedMessage ?: "No app found to open this file") }
+            }
         }
     }
 

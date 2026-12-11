@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.padexplorer.app.ui.AppDestination
 import com.padexplorer.app.ui.MainViewModel
+import com.padexplorer.app.ui.screens.AboutScreen
 import com.padexplorer.app.ui.screens.AnalyzerScreen
 import com.padexplorer.app.ui.screens.BrowserScreen
 import com.padexplorer.app.ui.screens.DashboardScreen
@@ -140,6 +142,12 @@ class MainActivity : ComponentActivity() {
                                 icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
                                 label = { Text(stringResource(R.string.nav_diagnostics)) }
                             )
+                            NavigationRailItem(
+                                selected = uiState.destination == AppDestination.ABOUT,
+                                onClick = { viewModel.navigateTo(AppDestination.ABOUT) },
+                                icon = { Icon(Icons.Rounded.Groups, contentDescription = null) },
+                                label = { Text(stringResource(R.string.nav_about)) }
+                            )
                         }
 
                         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -230,6 +238,8 @@ class MainActivity : ComponentActivity() {
                                     diagnostics = uiState.diagnostics,
                                     onRunSelfTest = { viewModel.refreshDiagnostics() }
                                 )
+
+                                AppDestination.ABOUT -> AboutScreen()
                             }
                         }
                     }

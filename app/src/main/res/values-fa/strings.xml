@@ -204,4 +204,11 @@
     <string name="shizuku_stopped">شیزوکو نصب است اما سرویس آن متوقف است</string>
     <string name="status_granted">اعطا شده</string>
     <string name="status_not_granted">اعطا نشده</string>
+    <string name="nav_about">درباره ما</string>
+    <string name="about_title">درباره ما</string>
+    <string name="about_developer_label">توسعه‌دهنده و طراح</string>
+    <string name="about_telegram_hint">برای باز شدن تلگرام و عضویت در @CivilUMA ضربه بزنید</string>
+    <string name="about_open_telegram">باز کردن تلگرام (@CivilUMA)</string>
+    <string name="about_privacy_title">تضمین حریم خصوصی و عملکرد آفلاین</string>
+    <string name="about_privacy_body">پد اکسپلورر هیچ مجوز اینترنتی (INTERNET) ندارد. تمام عملیات مرور فایل‌ها، تحلیل فضای ذخیره‌سازی و ارتباط با Shizuku به‌صورت ۱۰۰٪ آفلاین و محلی روی دستگاه شما انجام می‌شود.</string>
 </resources>

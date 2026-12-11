@@ -204,4 +204,11 @@
     <string name="shizuku_stopped">Shizuku is installed but not running</string>
     <string name="status_granted">Granted</string>
     <string name="status_not_granted">Not Granted</string>
+    <string name="nav_about">About Us</string>
+    <string name="about_title">About Us</string>
+    <string name="about_developer_label">Developer &amp; Architect</string>
+    <string name="about_telegram_hint">Tap to open Telegram and join @CivilUMA</string>
+    <string name="about_open_telegram">Open Telegram (@CivilUMA)</string>
+    <string name="about_privacy_title">Offline-First &amp; Security Guarantee</string>
+    <string name="about_privacy_body">PadExplorer requests zero INTERNET permission. All file browsing, storage analysis, and Shizuku Shell operations run 100% locally on your device without telemetry or background network connections.</string>
 </resources>

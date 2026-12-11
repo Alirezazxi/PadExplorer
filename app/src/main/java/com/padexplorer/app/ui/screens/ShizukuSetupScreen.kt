@@ -48,6 +48,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,7 +70,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.padexplorer.app.R
@@ -161,7 +165,7 @@ fun ShizukuSetupScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        ShizukuNineStepWizard()
+                        ShizukuNineStepWizard(isXiaomiFamily = isXiaomiFamily)
                     }
                 }
             } else {
@@ -186,7 +190,7 @@ fun ShizukuSetupScreen(
                         onOpenShizukuApp = onOpenShizukuApp,
                         onOpenShizukuWebsite = onOpenShizukuWebsite
                     )
-                    ShizukuNineStepWizard()
+                    ShizukuNineStepWizard(isXiaomiFamily = isXiaomiFamily)
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             }
@@ -500,56 +504,254 @@ private fun ShizukuActionButtons(
     }
 }
 
-private data class WizardStep(
+private data class BilingualStep(
     val number: Int,
-    val titleRes: Int,
-    val descriptionRes: Int,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val titleFa: String,
+    val descFa: String,
+    val titleEn: String,
+    val descEn: String
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ShizukuNineStepWizard() {
-    val steps = listOf(
-        WizardStep(1, R.string.shizuku_step_1_title, R.string.shizuku_step_1_desc, Icons.Rounded.Info),
-        WizardStep(2, R.string.shizuku_step_2_title, R.string.shizuku_step_2_desc, Icons.Rounded.FolderOpen),
-        WizardStep(3, R.string.shizuku_step_3_title, R.string.shizuku_step_3_desc, Icons.Rounded.Shield),
-        WizardStep(4, R.string.shizuku_step_4_title, R.string.shizuku_step_4_desc, Icons.Rounded.TabletAndroid),
-        WizardStep(5, R.string.shizuku_step_5_title, R.string.shizuku_step_5_desc, Icons.Rounded.DeveloperMode),
-        WizardStep(6, R.string.shizuku_step_6_title, R.string.shizuku_step_6_desc, Icons.Rounded.Key),
-        WizardStep(7, R.string.shizuku_step_7_title, R.string.shizuku_step_7_desc, Icons.Rounded.Wifi),
-        WizardStep(8, R.string.shizuku_step_8_title, R.string.shizuku_step_8_desc, Icons.Rounded.VerifiedUser),
-        WizardStep(9, R.string.shizuku_step_9_title, R.string.shizuku_step_9_desc, Icons.Rounded.PowerSettingsNew)
-    )
-
+private fun ShizukuNineStepWizard(isXiaomiFamily: Boolean) {
+    var selectedXiaomi by rememberSaveable { mutableStateOf(isXiaomiFamily) }
+    var isPersianGuide by rememberSaveable {
+        mutableStateOf(Locale.getDefault().language.equals("fa", ignoreCase = true))
+    }
     var expandedStep by rememberSaveable { mutableStateOf<Int?>(1) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = stringResource(R.string.shizuku_wizard_title),
-            style = MaterialTheme.typography.titleLarge
-        )
-        Text(
-            text = stringResource(R.string.shizuku_wizard_subtitle),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        steps.forEach { step ->
-            val isExpanded = expandedStep == step.number
-            WizardStepCard(
-                step = step,
-                expanded = isExpanded,
-                onToggle = {
-                    expandedStep = if (isExpanded) null else step.number
-                }
+    val steps = if (selectedXiaomi) {
+        listOf(
+            BilingualStep(
+                number = 1,
+                icon = Icons.Rounded.Info,
+                titleFa = "سرویس Shizuku چیست و چه کاری انجام می‌دهد؟",
+                descFa = "Shizuku یک ابزار متن‌باز و ایمن است که به برنامه‌های مجاز مانند پد اکسپلورر اجازه می‌دهد بدون نیاز به روت، با سطح دسترسی ADB Shell (شناسهٔ UID 2000) به رابط‌های رسمی سیستم‌عامل اندروید متصل شوند. تمام عملیات کاملاً آفلاین و روی خود دستگاه انجام می‌شود.",
+                titleEn = "What is Shizuku and how does it work?",
+                descEn = "Shizuku is an open-source bridge that lets authorized apps like PadExplorer access official Android system APIs using ADB Shell privileges (UID 2000) without rooting. Everything runs locally and offline on your device."
+            ),
+            BilingualStep(
+                number = 2,
+                icon = Icons.Rounded.FolderOpen,
+                titleFa = "چرا برای پوشه‌های Android/data و Android/obb به Shizuku نیاز داریم؟",
+                descFa = "از اندروید ۱۱ به بعد، دسترسی مستقیم به پوشه‌های «Android/data» و «Android/obb» محدود شده و در اندروید ۱۴ و ۱۵+ این محدودیت سخت‌تر شده است. با فعال‌سازی Shizuku، می‌توانید محتوای این پوشه‌ها را با سرعت بالا مشاهده، کپی، جابه‌جا یا تحلیل کنید.",
+                titleEn = "Why is Shizuku needed for Android/data and Android/obb?",
+                descEn = "Since Android 11 (and even more strictly on Android 14–16), direct access to Android/data and Android/obb is blocked by Scoped Storage. Shizuku restores fast, reliable browsing, copying, and size analysis for these folders."
+            ),
+            BilingualStep(
+                number = 3,
+                icon = Icons.Rounded.Shield,
+                titleFa = "نکتهٔ مهم: Shizuku روت نیست و گارانتی را باطل نمی‌کند",
+                descFa = "راه‌اندازی Shizuku به هیچ وجه بوت‌لودر را باز نمی‌کند، فایل‌های سیستمی را تغییر نمی‌دهد و به امنیت دستگاه آسیبی نمی‌رساند. این روش صرفاً از قابلیت رسمی اشکال‌زدایی بی‌سیم اندروید (Wireless Debugging) استفاده می‌کند.",
+                titleEn = "Important: Shizuku is NOT root",
+                descEn = "Shizuku does not unlock the bootloader, modify system partitions, or void your warranty. It uses Android's built-in Wireless Debugging (ADB) feature."
+            ),
+            BilingualStep(
+                number = 4,
+                icon = Icons.Rounded.TabletAndroid,
+                titleFa = "فعال‌سازی گزینه‌های برنامه‌نویس در شیائومی (HyperOS / MIUI)",
+                descFa = "وارد «تنظیمات (Settings)» ← «دربارهٔ تبلت/گوشی (About tablet / phone)» شوید و روی «نسخهٔ سیستم‌عامل (OS version / MIUI version)» ۷ بار پشت سر هم ضربه بزنید تا پیام «شما اکنون برنامه‌نویس هستید» نمایش داده شود.",
+                titleEn = "Enable Developer Options on Xiaomi (HyperOS / MIUI)",
+                descEn = "Open Settings → About tablet/phone, then tap 'OS version' (or 'MIUI version') 7 times in a row until you see 'You are now a developer!'."
+            ),
+            BilingualStep(
+                number = 5,
+                icon = Icons.Rounded.DeveloperMode,
+                titleFa = "روشن کردن اشکال‌زدایی بی‌سیم و تنظیمات امنیتی شیائومی",
+                descFa = "به «تنظیمات» ← «تنظیمات بیشتر (Additional settings)» ← «گزینه‌های برنامه‌نویس (Developer options)» بروید و این ۳ گزینه را روشن کنید:\n۱. «اشکال‌زدایی USB» (USB debugging)\n۲. «اشکال‌زدایی بی‌سیم» (Wireless debugging) — دستگاه باید به Wi-Fi متصل باشد.\n۳. «اشکال‌زدایی USB (تنظیمات امنیتی)» یا «USB debugging (Security settings)» — در شیائومی فعال‌سازی این گزینه الزامی است و ممکن است نیاز به ورود به حساب شیائومی (Mi Account) داشته باشد.",
+                titleEn = "Enable Wireless Debugging & Xiaomi Security Settings",
+                descEn = "Go to Settings → Additional settings → Developer options and turn ON:\n1. USB debugging\n2. Wireless debugging (Wi-Fi must be connected)\n3. USB debugging (Security settings) — Mandatory on Xiaomi/HyperOS; you may need to sign in to your Mi Account."
+            ),
+            BilingualStep(
+                number = 6,
+                icon = Icons.Rounded.Key,
+                titleFa = "جفت‌سازی (Pairing) برنامهٔ Shizuku با کد ۶ رقمی",
+                descFa = "۱. برنامهٔ Shizuku را باز کنید و روی دکمهٔ «Pairing» بزنید (اعلان‌های Shizuku را مجاز کنید).\n۲. وارد «Developer options» ← «Wireless debugging» شوید و روی «Pair device with pairing code» بزنید.\n۳. کد ۶ رقمی نمایش‌داده‌شده را در اعلان Shizuku وارد و ارسال کنید تا جفت‌سازی با موفقیت انجام شود.",
+                titleEn = "Pair Shizuku using the 6-digit Pairing Code",
+                descEn = "1. Open Shizuku and tap 'Pairing' (allow notifications for Shizuku).\n2. Go to Developer options → Wireless debugging → tap 'Pair device with pairing code'.\n3. Enter the 6-digit code into the Shizuku notification prompt and submit."
+            ),
+            BilingualStep(
+                number = 7,
+                icon = Icons.Rounded.Wifi,
+                titleFa = "شروع به کار سرویس Shizuku",
+                descFa = "به صفحهٔ اصلی برنامهٔ Shizuku برگردید و در بخش «Start via Wireless debugging» دکمهٔ «Start» را بزنید. چند ثانیه صبر کنید تا وضعیت در بالای صفحه به «Shizuku is running» (با شناسهٔ UID 2000) تغییر کند.",
+                titleEn = "Start the Shizuku Service",
+                descEn = "Return to the Shizuku main screen and tap 'Start' under 'Start via Wireless debugging'. Wait a few seconds until the status shows 'Shizuku is running' (UID 2000)."
+            ),
+            BilingualStep(
+                number = 8,
+                icon = Icons.Rounded.VerifiedUser,
+                titleFa = "اعطای مجوز به پد اکسپلورر و اتصال پل فایل‌ها",
+                descFa = "به همین صفحه در پد اکسپلورر برگردید:\n۱. دکمهٔ «درخواست مجوز Shizuku» را بزنید و گزینهٔ «Allow all the time» را انتخاب کنید.\n۲. سپس دکمهٔ «اتصال مجدد سرویس» را بزنید تا وضعیت UserService به «متصل و آماده» تغییر یابد.",
+                titleEn = "Authorize PadExplorer & Bind Service",
+                descEn = "Return to this screen in PadExplorer:\n1. Tap 'Request Shizuku Permission' and choose 'Allow all the time'.\n2. Tap 'Reconnect Service' until UserService shows 'Bound & Ready'."
+            ),
+            BilingualStep(
+                number = 9,
+                icon = Icons.Rounded.PowerSettingsNew,
+                titleFa = "راه‌اندازی مجدد پس از خاموش و روشن شدن دستگاه",
+                descFa = "در اندروید، سرویس‌های ADB با ری‌استارت دستگاه متوقف می‌شوند. پس از هر بار ری‌استارت، فقط کافی است به Wi-Fi متصل باشید، «Wireless debugging» را روشن کنید و در برنامهٔ Shizuku دکمهٔ «Start» را بزنید (دیگر نیازی به Pairing مجدد نیست).",
+                titleEn = "Restarting Shizuku After a Device Reboot",
+                descEn = "Android stops ADB services on reboot. After restarting your device, simply connect to Wi-Fi, turn on Wireless debugging, and tap 'Start' in Shizuku (no re-pairing required)."
             )
+        )
+    } else {
+        listOf(
+            BilingualStep(
+                number = 1,
+                icon = Icons.Rounded.Info,
+                titleFa = "سرویس Shizuku چیست و چه کاری انجام می‌دهد؟",
+                descFa = "Shizuku یک ابزار متن‌باز و رسمی است که به پد اکسپلورر اجازه می‌دهد بدون روت، از طریق دسترسی ADB Shell (شناسهٔ UID 2000) به پوشه‌های محدودشدهٔ اندروید دسترسی پیدا کند. تمام مراحل کاملاً آفلاین و روی خود گوشی یا تبلت انجام می‌شود.",
+                titleEn = "What is Shizuku and how does it work?",
+                descEn = "Shizuku is an open-source bridge that allows PadExplorer to use ADB Shell privileges (UID 2000) without root access. All operations stay 100% offline on your phone or tablet."
+            ),
+            BilingualStep(
+                number = 2,
+                icon = Icons.Rounded.FolderOpen,
+                titleFa = "چرا در سایر گوشی‌ها و تبلت‌ها هم به Shizuku نیاز داریم؟",
+                descFa = "محدودیت پوشه‌های «Android/data» و «Android/obb» در تمام برندها (سامسونگ، گوگل پیکسل، لنوو، موتورولا، وان‌پلاس و...) از اندروید ۱۱ تا ۱۵+ اعمال می‌شود. Shizuku دسترسی سریع و کامل به این مسیرها را در همهٔ این دستگاه‌ها ممکن می‌کند.",
+                titleEn = "Why is Shizuku needed on Samsung, Pixel, Lenovo & others?",
+                descEn = "Scoped Storage restrictions on Android/data and Android/obb apply across all Android 11–16 devices (Samsung One UI, Google Pixel, Lenovo, Motorola, OnePlus). Shizuku restores full access across all of them."
+            ),
+            BilingualStep(
+                number = 3,
+                icon = Icons.Rounded.Shield,
+                titleFa = "امنیت و حفظ گارانتی (بدون روت و بدون دستکاری سیستم)",
+                descFa = "این روش هیچ تغییری در رام، بوت‌لودر یا Knox (در سامسونگ) ایجاد نمی‌کند و فقط از ابزار استاندارد «اشکال‌زدایی بی‌سیم» خود اندروید استفاده می‌کند.",
+                titleEn = "Safe & Warranty-Friendly (No Root, No Knox Trip)",
+                descEn = "This method does not unlock the bootloader, modify system partitions, or trip Samsung Knox. It strictly uses standard Android Wireless Debugging."
+            ),
+            BilingualStep(
+                number = 4,
+                icon = Icons.Rounded.TabletAndroid,
+                titleFa = "فعال‌سازی گزینه‌های برنامه‌نویس (سامسونگ، پیکسل، لنوو و سایر برندها)",
+                descFa = "به «تنظیمات (Settings)» ← «دربارهٔ تلفن/تبلت (About phone / tablet)» بروید.\n• در گوشی‌ها و تبلت‌های سامسونگ، ابتدا وارد «اطلاعات نرم‌افزار (Software information)» شوید.\n• سپس روی «شمارهٔ ساخت (Build number)» ۷ بار پشت سر هم ضربه بزنید و در صورت درخواست، رمز یا الگوی صفحه را وارد کنید.",
+                titleEn = "Enable Developer Options (Samsung, Pixel, Lenovo & Others)",
+                descEn = "Open Settings → About phone/tablet.\n• On Samsung One UI, tap 'Software information' first.\n• Tap 'Build number' 7 times consecutively and enter your PIN/pattern if prompted."
+            ),
+            BilingualStep(
+                number = 5,
+                icon = Icons.Rounded.DeveloperMode,
+                titleFa = "فعال‌سازی اشکال‌زدایی بی‌سیم (Wireless debugging)",
+                descFa = "به «تنظیمات» ← «سیستم (System)» ← «گزینه‌های برنامه‌نویس (Developer options)» بروید (در سامسونگ، «Developer options» در پایین‌ترین بخش تنظیمات قرار دارد).\n• به یک شبکهٔ Wi-Fi متصل شوید و گزینهٔ «اشکال‌زدایی بی‌سیم (Wireless debugging)» را روشن کنید.\n• نکته برای گوشی‌های Oppo / Realme / OnePlus: در انتهای این صفحه، گزینهٔ «Disable permission monitoring» را هم روشن کنید.",
+                titleEn = "Enable Wireless Debugging",
+                descEn = "Open Settings → System → Developer options (on Samsung, Developer options is at the bottom of Settings).\n• Connect to Wi-Fi and turn ON 'Wireless debugging'.\n• Tip for OnePlus / Oppo / Realme: also enable 'Disable permission monitoring' near the bottom of Developer options."
+            ),
+            BilingualStep(
+                number = 6,
+                icon = Icons.Rounded.Key,
+                titleFa = "جفت‌سازی (Pairing) Shizuku با کد ۶ رقمی",
+                descFa = "۱. برنامهٔ Shizuku را باز کرده و روی «Pairing» بزنید (مجوز اعلان را بدهید).\n۲. وارد «Wireless debugging» شوید و روی «Pair device with pairing code» بزنید.\n۳. نکتهٔ کاربردی: اگر اعلان کد ظاهر نشد، صفحه را به‌صورت دوقسمتی (Split Screen) باز کنید تا تنظیمات و Shizuku کنار هم باشند، سپس کد ۶ رقمی را وارد کنید.",
+                titleEn = "Pair Shizuku with the 6-digit Code",
+                descEn = "1. Open Shizuku and tap 'Pairing' (grant notification permission if asked).\n2. Open 'Wireless debugging' and tap 'Pair device with pairing code'.\n3. Tip: If the notification prompt doesn't appear, use Split Screen with Settings and Shizuku side by side, then enter the 6-digit code."
+            ),
+            BilingualStep(
+                number = 7,
+                icon = Icons.Rounded.Wifi,
+                titleFa = "اجرای سرویس Shizuku",
+                descFa = "به صفحهٔ اصلی Shizuku برگردید و در بخش «Start via Wireless debugging» دکمهٔ «Start» را بزنید. پس از چند ثانیه عبارت «Shizuku is running» با دسترسی UID 2000 نمایش داده می‌شود.",
+                titleEn = "Start the Shizuku Service",
+                descEn = "Go back to Shizuku's home screen and tap 'Start' under 'Start via Wireless debugging'. Wait a few seconds until 'Shizuku is running' (UID 2000) appears."
+            ),
+            BilingualStep(
+                number = 8,
+                icon = Icons.Rounded.VerifiedUser,
+                titleFa = "اتصال پد اکسپلورر به Shizuku",
+                descFa = "به همین صفحه در پد اکسپلورر برگردید:\n۱. روی «درخواست مجوز Shizuku» بزنید و گزینهٔ «Allow all the time» را انتخاب کنید.\n۲. دکمهٔ «اتصال مجدد سرویس» را بزنید تا اتصال UserService کامل شود.",
+                titleEn = "Grant Permission & Connect PadExplorer",
+                descEn = "Return to this screen in PadExplorer:\n1. Tap 'Request Shizuku Permission' and select 'Allow all the time'.\n2. Tap 'Reconnect Service' to bind the file service."
+            ),
+            BilingualStep(
+                number = 9,
+                icon = Icons.Rounded.PowerSettingsNew,
+                titleFa = "شروع مجدد پس از ری‌استارت دستگاه",
+                descFa = "پس از هر بار خاموش و روشن شدن گوشی یا تبلت، کافی است Wi-Fi متصل باشد، «Wireless debugging» را روشن کنید و در برنامهٔ Shizuku فقط دکمهٔ «Start» را بزنید.",
+                titleEn = "Quick Resume After Device Reboot",
+                descEn = "After rebooting your phone or tablet, simply ensure Wi-Fi is connected, turn on Wireless debugging, and tap 'Start' in Shizuku—no re-pairing needed."
+            )
+        )
+    }
+
+    val wizardDirection = if (isPersianGuide) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    CompositionLocalProvider(LocalLayoutDirection provides wizardDirection) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = if (isPersianGuide) {
+                    "راهنمای گام‌به‌گام راه‌اندازی Shizuku (۹ مرحله)"
+                } else {
+                    "Step-by-Step Shizuku Setup Guide (9 Steps)"
+                },
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                text = if (isPersianGuide) {
+                    "نوع دستگاه و زبان راهنما را انتخاب کنید و برای مشاهدهٔ جزئیات روی هر مرحله ضربه بزنید."
+                } else {
+                    "Select your device brand and guide language, then tap any step to expand details."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // Device Brand & Language Selectors
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = selectedXiaomi,
+                    onClick = { selectedXiaomi = true },
+                    label = {
+                        Text(
+                            if (isPersianGuide) "شیائومی (HyperOS / MIUI)"
+                            else "Xiaomi (HyperOS / MIUI)"
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = !selectedXiaomi,
+                    onClick = { selectedXiaomi = false },
+                    label = {
+                        Text(
+                            if (isPersianGuide) "سایر دستگاه‌ها (سامسونگ، پیکسل...)"
+                            else "Other Android (Samsung, Pixel...)"
+                        )
+                    }
+                )
+                FilterChip(
+                    selected = isPersianGuide,
+                    onClick = { isPersianGuide = true },
+                    label = { Text("فارسی (RTL)") }
+                )
+                FilterChip(
+                    selected = !isPersianGuide,
+                    onClick = { isPersianGuide = false },
+                    label = { Text("English (LTR)") }
+                )
+            }
+
+            steps.forEach { step ->
+                val isExpanded = expandedStep == step.number
+                WizardStepCard(
+                    step = step,
+                    isPersian = isPersianGuide,
+                    expanded = isExpanded,
+                    onToggle = {
+                        expandedStep = if (isExpanded) null else step.number
+                    }
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun WizardStepCard(
-    step: WizardStep,
+    step: BilingualStep,
+    isPersian: Boolean,
     expanded: Boolean,
     onToggle: () -> Unit
 ) {
@@ -611,12 +813,12 @@ private fun WizardStepCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.shizuku_step_number, step.number),
+                        text = if (isPersian) "مرحله ${step.number}" else "Step ${step.number}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = stringResource(step.titleRes),
+                        text = if (isPersian) step.titleFa else step.titleEn,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -635,7 +837,7 @@ private fun WizardStepCard(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = stringResource(step.descriptionRes),
+                        text = if (isPersian) step.descFa else step.descEn,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

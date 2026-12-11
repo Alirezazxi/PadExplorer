@@ -43,22 +43,39 @@ jobs:
       - name: Build Release APK (Unsigned)
         run: gradle assembleRelease --stacktrace
 
-      - name: Generate Debug Keystore & Sign Release APK
+      - name: Zipalign & Sign Release APK
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASS: ${{ secrets.SIGNING_KEYSTORE_PASS }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASS: ${{ secrets.SIGNING_KEY_PASS }}
         run: |
-          keytool -genkey -v -keystore release-temp.jks \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -alias padexplorer -storepass padexplorer123 -keypass padexplorer123 \
-            -dname "CN=PadExplorer, OU=Mobile, O=PadExplorer, L=Unknown, ST=Unknown, C=US"
-          APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -n 1)
-          $APKSIGNER sign --ks release-temp.jks --ks-pass pass:padexplorer123 \
-            --out app/build/outputs/apk/release/PadExplorer-release-signed.apk \
-            app/build/outputs/apk/release/app-release-unsigned.apk
+          BUILD_TOOLS_DIR=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > release-signing.jks
+            KS_PASS="$SIGNING_KEYSTORE_PASS"
+            KEY_ALIAS="$SIGNING_KEY_ALIAS"
+            KEY_PASS="$SIGNING_KEY_PASS"
+          else
+            keytool -genkey -v -keystore release-signing.jks               -keyalg RSA -keysize 2048 -validity 10000               -alias padexplorer -storepass padexplorer123 -keypass padexplorer123               -dname "CN=Alireza Abbaszadeh, OU=CivilUMA, O=PadExplorer, C=IR"
+            KS_PASS="padexplorer123"
+            KEY_ALIAS="padexplorer"
+            KEY_PASS="padexplorer123"
+          fi
+
+          $ZIPALIGN -f -p 4             app/build/outputs/apk/release/app-release-unsigned.apk             app/build/outputs/apk/release/app-release-aligned.apk
+
+          $APKSIGNER sign --ks release-signing.jks             --ks-pass "pass:$KS_PASS"             --ks-key-alias "$KEY_ALIAS"             --key-pass "pass:$KEY_PASS"             --v2-signing-enabled true             --v3-signing-enabled true             --out app/build/outputs/apk/release/PadExplorer-release-signed.apk             app/build/outputs/apk/release/app-release-aligned.apk
+
+          $APKSIGNER verify --verbose app/build/outputs/apk/release/PadExplorer-release-signed.apk
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/PadExplorer-debug.apk
 
       - name: Compute SHA-256 Checksums
         run: |
-          sha256sum app/build/outputs/apk/debug/PadExplorer-debug.apk \
-                    app/build/outputs/apk/release/PadExplorer-release-signed.apk > SHA256SUMS.txt
+          sha256sum app/build/outputs/apk/debug/PadExplorer-debug.apk                     app/build/outputs/apk/release/PadExplorer-release-signed.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload Build Artifacts
@@ -76,10 +93,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" \
-            app/build/outputs/apk/release/PadExplorer-release-signed.apk \
-            app/build/outputs/apk/debug/PadExplorer-debug.apk \
-            SHA256SUMS.txt \
-            --title "PadExplorer $TAG" \
-            --notes "Automated APK build from run #${{ github.run_number }}."
+          TAG="v1.1.${{ github.run_number }}"
+          gh release create "$TAG"             app/build/outputs/apk/release/PadExplorer-release-signed.apk             app/build/outputs/apk/debug/PadExplorer-debug.apk             SHA256SUMS.txt             --title "PadExplorer $TAG"             --notes "PadExplorer v1.1.0 (run #${{ github.run_number }}): Added About Us (@CivilUMA), Open With chooser (including Shizuku temp streaming), bilingual Xiaomi/non-Xiaomi Shizuku guide, and v2/v3 zipaligned release signing."

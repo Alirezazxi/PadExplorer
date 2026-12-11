@@ -516,6 +516,37 @@ class ShizukuStorageBackend(
         }
     }
 
+    suspend fun copyToLocalTempFile(
+        sourcePath: String,
+        destFile: File
+    ): OperationResult<File> = withContext(Dispatchers.IO) {
+        val normSrc = PathSecurity.normalizePath(sourcePath)
+        checkBlockedPath(normSrc)?.let { return@withContext it }
+
+        val service = requireServiceOrFailure()
+        if (service is OperationResult.Failure) return@withContext service
+        val ipc = (service as OperationResult.Success).data
+
+        return@withContext executeIpc {
+            if (!ipc.exists(normSrc) || ipc.isDirectory(normSrc)) {
+                return@executeIpc OperationResult.Failure("NOT_FOUND", "File does not exist: $normSrc")
+            }
+            destFile.parentFile?.mkdirs()
+            java.io.FileOutputStream(destFile).use { out ->
+                var offset = 0L
+                val chunkSize = 262144
+                while (true) {
+                    val chunk = ipc.readFileChunk(normSrc, offset, chunkSize)
+                        ?: return@executeIpc OperationResult.Failure("READ_FAILED", "Shizuku could not read $normSrc")
+                    if (chunk.isEmpty()) break
+                    out.write(chunk)
+                    offset += chunk.size
+                }
+            }
+            OperationResult.Success(destFile)
+        }
+    }
+
     private fun jsonToFileEntry(obj: JSONObject): FileEntry {
         val isDir = obj.optBoolean("isDirectory", false)
         val ext = obj.optString("extension", "").lowercase()
