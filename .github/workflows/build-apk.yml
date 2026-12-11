@@ -1,0 +1,69 @@
+name: Build PadExplorer APK & Run Tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Ensure Android SDK 35 is installed
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Run Unit Tests
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Build Release APK (Unsigned)
+        run: gradle assembleRelease --stacktrace
+
+      - name: Generate Debug Keystore & Sign Release APK
+        run: |
+          keytool -genkey -v -keystore release-temp.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias padexplorer -storepass padexplorer123 -keypass padexplorer123 \
+            -dname "CN=PadExplorer, OU=Mobile, O=PadExplorer, L=Unknown, ST=Unknown, C=US"
+          APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -n 1)
+          $APKSIGNER sign --ks release-temp.jks --ks-pass pass:padexplorer123 \
+            --out app/build/outputs/apk/release/PadExplorer-release-signed.apk \
+            app/build/outputs/apk/release/app-release-unsigned.apk
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/PadExplorer-debug.apk
+
+      - name: Compute SHA-256 Checksums
+        run: |
+          sha256sum app/build/outputs/apk/debug/PadExplorer-debug.apk \
+                    app/build/outputs/apk/release/PadExplorer-release-signed.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PadExplorer-APKs-and-Checksums
+          path: |
+            app/build/outputs/apk/debug/PadExplorer-debug.apk
+            app/build/outputs/apk/release/PadExplorer-release-signed.apk
+            SHA256SUMS.txt
+            app/build/reports/tests/testDebugUnitTest/

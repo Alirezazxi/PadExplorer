@@ -1,0 +1,3 @@
+-keep class com.padexplorer.app.shizuku.** { *; }
+-keep interface com.padexplorer.app.shizuku.** { *; }
+-keep class rikka.shizuku.** { *; }
