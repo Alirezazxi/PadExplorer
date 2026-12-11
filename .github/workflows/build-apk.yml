@@ -93,5 +93,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.1.${{ github.run_number }}"
-          gh release create "$TAG"             app/build/outputs/apk/release/PadExplorer-release-signed.apk             app/build/outputs/apk/debug/PadExplorer-debug.apk             SHA256SUMS.txt             --title "PadExplorer $TAG"             --notes "PadExplorer v1.1.0 (run #${{ github.run_number }}): Added About Us (@CivilUMA), Open With chooser (including Shizuku temp streaming), bilingual Xiaomi/non-Xiaomi Shizuku guide, and v2/v3 zipaligned release signing."
+          TAG="v1.2.${{ github.run_number }}"
+          gh release create "$TAG"             app/build/outputs/apk/release/PadExplorer-release-signed.apk             app/build/outputs/apk/debug/PadExplorer-debug.apk             SHA256SUMS.txt             --title "PadExplorer $TAG"             --notes "PadExplorer v1.2.0 Universal (ARM64/ARMv7/x86/x86_64) (run #${{ github.run_number }}): Added About Us (@CivilUMA), Open With chooser (including Shizuku temp streaming), bilingual Xiaomi/non-Xiaomi Shizuku guide, and v2/v3 zipaligned release signing."

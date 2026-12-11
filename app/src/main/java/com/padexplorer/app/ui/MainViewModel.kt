@@ -46,6 +46,12 @@ enum class AppDestination {
     ABOUT
 }
 
+enum class AppLanguage {
+    SYSTEM,
+    FA,
+    EN
+}
+
 enum class ClipboardMode {
     COPY,
     MOVE
@@ -83,6 +89,7 @@ data class MainUiState(
     val isSearching: Boolean = false,
     val diagnostics: DeviceDiagnostics? = null,
     val darkTheme: Boolean = false,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val statusBannerMessage: String? = null
 )
 
@@ -250,6 +257,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val next = !_uiState.value.darkTheme
         prefs.edit().putBoolean("dark_theme", next).apply()
         _uiState.update { it.copy(darkTheme = next) }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        prefs.edit().putString("app_language", language.name).apply()
+        _uiState.update { it.copy(appLanguage = language) }
     }
 
     fun toggleFavorite(path: String) {

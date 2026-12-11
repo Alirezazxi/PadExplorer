@@ -211,4 +211,10 @@
     <string name="about_open_telegram">Open Telegram (@CivilUMA)</string>
     <string name="about_privacy_title">Offline-First &amp; Security Guarantee</string>
     <string name="about_privacy_body">PadExplorer requests zero INTERNET permission. All file browsing, storage analysis, and Shizuku Shell operations run 100% locally on your device without telemetry or background network connections.</string>
+    <string name="nav_more">More</string>
+    <string name="setting_language">App Language</string>
+    <string name="setting_language_desc">Switch between Persian and English without changing device settings</string>
+    <string name="lang_system">System</string>
+    <string name="lang_persian">فارسی</string>
+    <string name="lang_english">English</string>
 </resources>

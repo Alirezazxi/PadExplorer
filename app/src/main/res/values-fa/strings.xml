@@ -211,4 +211,10 @@
     <string name="about_open_telegram">باز کردن تلگرام (@CivilUMA)</string>
     <string name="about_privacy_title">تضمین حریم خصوصی و عملکرد آفلاین</string>
     <string name="about_privacy_body">پد اکسپلورر هیچ مجوز اینترنتی (INTERNET) ندارد. تمام عملیات مرور فایل‌ها، تحلیل فضای ذخیره‌سازی و ارتباط با Shizuku به‌صورت ۱۰۰٪ آفلاین و محلی روی دستگاه شما انجام می‌شود.</string>
+    <string name="nav_more">بیشتر</string>
+    <string name="setting_language">زبان برنامه</string>
+    <string name="setting_language_desc">تغییر فوری زبان بین فارسی و انگلیسی بدون نیاز به تغییر زبان دستگاه</string>
+    <string name="lang_system">سیستم</string>
+    <string name="lang_persian">فارسی</string>
+    <string name="lang_english">English</string>
 </resources>

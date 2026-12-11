@@ -18,7 +18,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -45,6 +48,7 @@ import com.padexplorer.app.BuildConfig
 import com.padexplorer.app.R
 import com.padexplorer.app.core.model.DeviceDiagnostics
 import com.padexplorer.app.core.model.FileEntry
+import com.padexplorer.app.ui.AppLanguage
 import com.padexplorer.app.ui.MainUiState
 import com.padexplorer.app.ui.components.AccessStatusBadge
 import com.padexplorer.app.ui.components.FileIcon
@@ -255,11 +259,13 @@ fun PermissionsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     uiState: MainUiState,
     onToggleDarkTheme: () -> Unit,
     onToggleHiddenFiles: () -> Unit,
+    onSetAppLanguage: (AppLanguage) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -301,6 +307,41 @@ fun SettingsScreen(
                         Text(stringResource(R.string.setting_show_hidden_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = uiState.showHiddenFiles, onCheckedChange = { onToggleHiddenFiles() })
+                }
+            }
+        }
+        item {
+            Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(stringResource(R.string.setting_language), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.setting_language_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = uiState.appLanguage == AppLanguage.SYSTEM,
+                            onClick = { onSetAppLanguage(AppLanguage.SYSTEM) },
+                            label = { Text(stringResource(R.string.lang_system)) }
+                        )
+                        FilterChip(
+                            selected = uiState.appLanguage == AppLanguage.FA,
+                            onClick = { onSetAppLanguage(AppLanguage.FA) },
+                            label = { Text(stringResource(R.string.lang_persian)) }
+                        )
+                        FilterChip(
+                            selected = uiState.appLanguage == AppLanguage.EN,
+                            onClick = { onSetAppLanguage(AppLanguage.EN) },
+                            label = { Text(stringResource(R.string.lang_english)) }
+                        )
+                    }
                 }
             }
         }
