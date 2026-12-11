@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 
 class ShizukuStorageBackend(
     private val shizukuManager: ShizukuManager
@@ -527,23 +529,31 @@ class ShizukuStorageBackend(
         if (service is OperationResult.Failure) return@withContext service
         val ipc = (service as OperationResult.Success).data
 
-        return@withContext executeIpc {
+        return@withContext executeIpc<File> {
             if (!ipc.exists(normSrc) || ipc.isDirectory(normSrc)) {
                 return@executeIpc OperationResult.Failure("NOT_FOUND", "File does not exist: $normSrc")
             }
             destFile.parentFile?.mkdirs()
-            java.io.FileOutputStream(destFile).use { out ->
+            var readFailed = false
+            FileOutputStream(destFile).use { out ->
                 var offset = 0L
                 val chunkSize = 262144
                 while (true) {
                     val chunk = ipc.readFileChunk(normSrc, offset, chunkSize)
-                        ?: return@executeIpc OperationResult.Failure("READ_FAILED", "Shizuku could not read $normSrc")
+                    if (chunk == null) {
+                        readFailed = true
+                        break
+                    }
                     if (chunk.isEmpty()) break
                     out.write(chunk)
                     offset += chunk.size
                 }
             }
-            OperationResult.Success(destFile)
+            if (readFailed) {
+                OperationResult.Failure("READ_FAILED", "Shizuku could not read $normSrc")
+            } else {
+                OperationResult.Success(destFile)
+            }
         }
     }
 
